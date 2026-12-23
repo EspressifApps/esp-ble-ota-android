@@ -15,7 +15,6 @@ import com.espressif.bleota.android.message.BleOTAMessage
 import com.espressif.bleota.android.message.EndCommandAckMessage
 import com.espressif.bleota.android.message.StartCommandAckMessage
 import java.io.ByteArrayInputStream
-import java.io.ByteArrayOutputStream
 import java.io.Closeable
 import java.util.LinkedList
 import java.util.concurrent.atomic.AtomicInteger
@@ -45,8 +44,6 @@ class BleOTAClient(
 
         private const val MTU_SIZE = 500
         private const val MTU_STATUS_FAILED = 20000
-        private const val EXPECT_PACKET_SIZE = 463
-
         private const val SECTOR_ACK_TIMEOUT_MS = 30_000L
 
         /** Max consecutive INDEX_ERR ACKs handled by resync before aborting OTA and disconnecting. */
@@ -59,7 +56,7 @@ class BleOTAClient(
         private val CHAR_CUSTOMER_UUID = bleUUID("8023")
     }
 
-    var packetSize = 20
+    var packetSize = BleOTAPacketizer.packetSizeForMtu(BleOTAPacketizer.DEFAULT_MTU)
 
     var gatt: BluetoothGatt? = null
     var service: BluetoothGattService? = null
@@ -175,44 +172,13 @@ class BleOTAClient(
         sectorAckIndex.set(from)
         packets.clear()
 
-        val block = ByteArray(packetSize - 3)
         for (element in sectors.withIndex()) {
             if (element.index < from) {
                 continue
             }
             val sector = element.value
             val index = element.index
-            val stream = ByteArrayInputStream(sector)
-            var sequence = 0
-            while (true) {
-                val read = stream.read(block)
-                if (read == -1) {
-                    break
-                }
-                var crc = 0
-                val bLast = stream.available() == 0
-                if (bLast) {
-                    sequence = -1
-                    crc = EspCRC16.crc(sector)
-                }
-
-                val len = if (bLast) read + 5 else read + 3
-                val packet = ByteArrayOutputStream(len).use {
-                    it.write(index and 0xff)
-                    it.write(index shr 8 and 0xff)
-                    it.write(sequence)
-                    it.write(block, 0, read)
-                    if (bLast) {
-                        it.write(crc and 0xff)
-                        it.write(crc shr 8 and 0xff)
-                    }
-                    it.toByteArray()
-                }
-
-                ++sequence
-
-                packets.add(packet)
-            }
+            packets.addAll(BleOTAPacketizer.packetizeSector(sector, index, packetSize))
             packets.add(sectorAckMark)
         }
         if (DEBUG) {
@@ -508,7 +474,11 @@ class BleOTAClient(
         }
 
         override fun onMtuChanged(gatt: BluetoothGatt, mtu: Int, status: Int) {
-            client!!.packetSize = if (isGattSuccess(status)) EXPECT_PACKET_SIZE else 20
+            client!!.packetSize = if (isGattSuccess(status)) {
+                BleOTAPacketizer.packetSizeForMtu(mtu)
+            } else {
+                BleOTAPacketizer.packetSizeForMtu(BleOTAPacketizer.DEFAULT_MTU)
+            }
             gatt.discoverServices()
         }
 
