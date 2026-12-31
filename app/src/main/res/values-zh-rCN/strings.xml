@@ -13,5 +13,6 @@
     <string name="ble_ota_select_bin">选择文件</string>
     <string name="ble_ota_no_bin_found">没有找到 bin 文件</string>
     <string name="ble_ota_start_ota">开始 OTA</string>
+    <string name="ble_ota_transfer_progress">传输进度</string>
     <string name="ble_ota_connect">连接</string>
 </resources>

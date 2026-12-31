@@ -73,6 +73,7 @@ class BleOTAActivity : AppCompatActivity() {
 
     private fun connect() {
         close()
+        mBinding.transferProgress.gone()
         lifecycleScope.launch(Dispatchers.IO) {
             Log.d(TAG, "connect: start")
             val binData = contentResolver.openInputStream(mBinUri)?.use {
@@ -133,6 +134,21 @@ class BleOTAActivity : AppCompatActivity() {
     }
 
     private inner class GattCallback : BleOTAClient.GattCallback() {
+
+        override fun onProgress(transferredBytes: Int, totalBytes: Int) {
+            runOnUiThread {
+                if (client !== mOtaClient) return@runOnUiThread
+                val percent = TransferProgress.percent(transferredBytes, totalBytes)
+                mBinding.transferBar.progress = percent
+                mBinding.transferPercent.text = getString(R.string.ble_ota_transfer_percent, percent)
+                mBinding.transferSize.text = getString(
+                    R.string.ble_ota_transfer_size,
+                    TransferProgress.formatSize(transferredBytes),
+                    TransferProgress.formatSize(totalBytes)
+                )
+                mBinding.transferProgress.visible()
+            }
+        }
 
         override fun onConnectionStateChange(gatt: BluetoothGatt, status: Int, newState: Int) {
             super.onConnectionStateChange(gatt, status, newState)
@@ -218,7 +234,7 @@ class BleOTAActivity : AppCompatActivity() {
         override fun onOTA(message: BleOTAMessage) {
             if (message is StartCommandAckMessage) {
                 if (message.status == CommandAckMessage.STATUS_ACCEPT) {
-                    updateStatus("Start OTA ...", true)
+                    updateStatus("Start OTA ...", true, showProgress = false)
                 }
             } else if (message is EndCommandAckMessage) {
                 if (message.status == CommandAckMessage.STATUS_ACCEPT) {

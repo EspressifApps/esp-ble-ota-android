@@ -114,7 +114,13 @@ class BleOTAClient(
     }
 
     fun ota() {
+        callback?.onProgress(0, bin.size)
         notifyNextDescWrite()
+    }
+
+    private fun reportProgress() {
+        val confirmed = TransferProgress.confirmedBytes(sectorAckIndex.get(), bin.size)
+        callback?.onProgress(confirmed, bin.size)
     }
 
     private fun cancelOtaTimeouts() {
@@ -386,6 +392,7 @@ class BleOTAClient(
                         return
                     }
                     sectorAckIndex.incrementAndGet()
+                    reportProgress()
                     postNextPacket()
                 }
                 BIN_ACK_CRC_ERROR -> {
@@ -410,6 +417,7 @@ class BleOTAClient(
                     )
                     rebuildPacketsFromSector(devExpectIndex)
                     callback?.onSectorIndexResync(sectorAckIndex.get())
+                    reportProgress()
                     postNextPacket()
                 }
                 BIN_ACK_PAYLOAD_LENGTH_ERROR -> {
@@ -487,6 +495,10 @@ class BleOTAClient(
         }
 
         open fun onOTA(message: BleOTAMessage) {
+        }
+
+        /** Confirmed firmware bytes can decrease when the device requests a sector resend. */
+        open fun onProgress(transferredBytes: Int, totalBytes: Int) {
         }
 
         /** Device asked to resend from this sector; default no-op (Activity may show status). */

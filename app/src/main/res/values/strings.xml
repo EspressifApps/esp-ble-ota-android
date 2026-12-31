@@ -13,5 +13,8 @@
     <string name="ble_ota_select_bin">Select Bin</string>
     <string name="ble_ota_no_bin_found">Not found any bins</string>
     <string name="ble_ota_start_ota">Start OTA</string>
+    <string name="ble_ota_transfer_progress">Transfer progress</string>
+    <string name="ble_ota_transfer_percent" translatable="false">%1$d%%</string>
+    <string name="ble_ota_transfer_size" translatable="false">%1$s / %2$s</string>
     <string name="ble_ota_connect">Connect</string>
 </resources>
